@@ -27,8 +27,14 @@ public:
     static void requestSend(uint8_t sensorIndex = 0); // เรียกจาก StateMachine เมื่ออยากส่งข้อมูล
     static void requestSendCalib(uint8_t sensorIndex = 0); // เรียกจาก StateMachine เมื่ออยากส่งข้อมูลการปรับค่า
 
+    // ค่ายมือถือ (SIM_OP_* ใน NVSManager.h)
+    static const char* operatorName(uint8_t op);   // "AUTO", "AIS", "TRUE", "DTAC", "NT"
+    static uint8_t     getDetectedOperator();      // ค่ายที่อ่านได้จาก IMSI (SIM_OP_AUTO = ยังไม่รู้)
+    static void        requestReconnect();         // ตัด GPRS แล้วต่อใหม่ด้วย user/pass ของค่ายที่เลือก
 
 private:
+    static volatile uint8_t _detectedOp;
+    static volatile bool    _reconnectRequested;
     static volatile bool _connected;
     static volatile bool _sendRequested;
     static volatile bool _sendCalibRequested;

@@ -45,6 +45,9 @@ void SensorTask::taskEntry(void* param) {
     data.tempValid = false;
     data.adsValid = adsPresent;
     bool tempRequestPending = false;
+    // อ่าน DS18B20 พลาดเป็นครั้งคราว (CRC/สายรบกวน) → คงค่าล่าสุดไว้ ขึ้น ERR เมื่อพลาดติดกันเกินนี้เท่านั้น
+    const uint8_t TEMP_FAIL_LIMIT = 5;
+    uint8_t tempFailCount = TEMP_FAIL_LIMIT; // เริ่มแบบยังไม่เคยอ่านได้ → ERR จนกว่าจะอ่านสำเร็จครั้งแรก
 
     // Request อุณหภูมิครั้งแรก
     ds.requestTemperatures();
@@ -62,10 +65,15 @@ void SensorTask::taskEntry(void* param) {
             if (t != DEVICE_DISCONNECTED_C && t > -20.0f && t < 80.0f) {
                 data.tempC = t + NVSManager::tempOffset;
                 data.tempValid = true;
-            } else {
-                // Fallback: ถ้าระบบหาเซ็นเซอร์อุณหภูมิไม่เจอ ให้ล็อกค่าไว้ที่ 25°C 
-                data.tempC = 25.0f; 
-                data.tempValid = false;
+                tempFailCount = 0;
+            } else if (tempFailCount < TEMP_FAIL_LIMIT) {
+                // พลาดชั่วคราว: คงค่าที่อ่านได้ล่าสุดไว้ (ไม่ให้หน้าจอกระพริบ ERR และค่าชดเชยไม่กระโดด)
+                if (++tempFailCount >= TEMP_FAIL_LIMIT) {
+                    // พลาดติดกันครบ ~5 วิ → ถือว่าเซ็นเซอร์หลุดจริง ล็อกไว้ที่ 25°C
+                    Serial.println("[SENSOR] DS18B20 read failed 5x in a row -> Temp ERR");
+                    data.tempC = 25.0f;
+                    data.tempValid = false;
+                }
             }
         }
 

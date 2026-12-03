@@ -55,6 +55,7 @@ const char* NVSManager::KEY_NET_MODE  = "net_mode"; // ← เพิ่ม
 const char* NVSManager::KEY_IS_MUTED  = "is_muted"; // ← เพิ่ม
 const char* NVSManager::KEY_TEMP_OFF  = "tmp_off";
 const char* NVSManager::KEY_DEV_ID    = "dev_id";
+const char* NVSManager::KEY_SIM_OP    = "sim_op";
 
 
 // ==========================================
@@ -133,6 +134,8 @@ void NVSManager::load() {
     config.networkMode = _prefs.getUInt(KEY_NET_MODE, 0);
     config.isMuted = _prefs.getBool(KEY_IS_MUTED, false);
     config.deviceId = _prefs.getUShort(KEY_DEV_ID, DEVICE_ID);
+    config.simOperator = _prefs.getUChar(KEY_SIM_OP, SIM_OP_AUTO);
+    if (config.simOperator >= SIM_OP_COUNT) config.simOperator = SIM_OP_AUTO;
 
     _prefs.end();
 
@@ -200,6 +203,7 @@ void NVSManager::saveConfig() {
     _prefs.putUInt(KEY_NET_MODE, config.networkMode);
     _prefs.putBool(KEY_IS_MUTED, config.isMuted);
     _prefs.putUShort(KEY_DEV_ID, config.deviceId);
+    _prefs.putUChar(KEY_SIM_OP, config.simOperator);
     _prefs.end();
 }
 

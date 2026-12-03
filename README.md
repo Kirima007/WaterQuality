@@ -140,7 +140,7 @@ cp src/Config.template.h src/Config.h
 #define HTTP_PORT   80
 #define WIFI_SSID   "your_ssid"
 #define WIFI_PASS   "your_password"
-#define SIM_APN     "internet"        // DTAC: "internet", True: "true", AIS: "ais"
+#define SIM_APN     "internet"        // same APN for AIS / True / dtac / NT
 #define DEVICE_ID   99                // default ID; can be changed on the device
 #define FW_VERSION  "V1.5A"
 ```
@@ -182,7 +182,7 @@ If the upload fails with `Wrong boot mode detected (0x13)`, hold **GPIO0 to GND*
 | Menu | Purpose |
 |---|---|
 | Monitor Data | Live readings with network and GPS status |
-| Network Status | Wi-Fi RSSI or GSM signal quality (CSQ) |
+| Network Status | Wi-Fi SSID/password and RSSI, or GSM signal quality (CSQ). In SIM mode, rotate to pick the carrier (AUTO / AIS / TRUE / DTAC / NT), short press saves and reconnects, long press cancels. AUTO reads the carrier from the SIM's IMSI; True uses GPRS user/pass `true`/`true`, the others none. |
 | GPS Status | Latitude, longitude and satellite count |
 | Setting | Network mode (Wi-Fi / SIM) and buzzer mute |
 | Sensor Calibrate | Auto or manual calibration for each sensor |

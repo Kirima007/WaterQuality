@@ -514,8 +514,19 @@ void ScreenManager::_drawNetworkStatus() {
         _lcd.print(buf);
     } else {
         _lcd.setCursor(0, 0); _lcd.print("--- SIM STATUS -----");
-        _lcd.setCursor(0, 1); snprintf(buf, sizeof(buf), "APN :%-15.15s", SIM_APN); _lcd.print(buf);
-        _lcd.setCursor(0, 2); _lcd.print("Type:GPRS / SIM800L ");
+        // แถว 1: ค่ายที่เลือก (หมุนเปลี่ยน) — AUTO แสดงค่ายที่อ่านได้จากซิมต่อท้าย, '*' = ยังไม่บันทึก
+        char opLabel[12];
+        if (_sm.simOpSel == SIM_OP_AUTO) {
+            uint8_t det = SimTask::getDetectedOperator();
+            snprintf(opLabel, sizeof(opLabel), "AUTO:%s", det == SIM_OP_AUTO ? "--" : SimTask::operatorName(det));
+        } else {
+            snprintf(opLabel, sizeof(opLabel), "%s", SimTask::operatorName(_sm.simOpSel));
+        }
+        snprintf(buf, sizeof(buf), "Net :< %s >%s", opLabel,
+                 _sm.simOpSel != NVSManager::config.simOperator ? "*" : "");
+        _printRow(_lcd, 1, buf);
+        snprintf(buf, sizeof(buf), "APN :%-15.15s", SIM_APN);
+        _printRow(_lcd, 2, buf);
         _lcd.setCursor(0, 3);
         if (SimTask::isConnected()) snprintf(buf, sizeof(buf), "Stat:OK    CSQ :%-2d ", SimTask::getSignalQuality());
         else snprintf(buf, sizeof(buf), "Stat:WAIT  CSQ :--  ");

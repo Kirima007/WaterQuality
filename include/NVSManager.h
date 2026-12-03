@@ -15,10 +15,21 @@ struct ThreshData {
     float red   = 4.0f;  // สูงกว่านี้ → LED แดง + alarm
 };
 
+// ค่ายมือถือ (เลือกได้ที่หน้า Network Status ตอนอยู่โหมด SIM) — ใช้เลือก user/pass ตอนต่อ GPRS
+enum : uint8_t {
+    SIM_OP_AUTO = 0,   // อ่านค่ายจาก IMSI ของซิมเอง
+    SIM_OP_AIS,
+    SIM_OP_TRUE,
+    SIM_OP_DTAC,
+    SIM_OP_NT,
+    SIM_OP_COUNT
+};
+
 struct SystemConfig {
     uint8_t networkMode = 0;        // 0 = SIM, 1 = WIFI
     bool isMuted = false;           // true = ปิดเสียง (Mute), false = เปิดเสียง
     uint16_t deviceId = 0;          // Device ID ปัจจุบัน
+    uint8_t simOperator = SIM_OP_AUTO;
 };
 class NVSManager {
 public:
@@ -86,4 +97,5 @@ private:
     static const char* KEY_IS_MUTED;
     static const char* KEY_TEMP_OFF;
     static const char* KEY_DEV_ID;
+    static const char* KEY_SIM_OP;
 };

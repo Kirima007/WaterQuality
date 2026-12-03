@@ -17,6 +17,48 @@ volatile bool SimTask::_sendCalibRequested = false;
 volatile uint8_t SimTask::_reqSensorIdx    = 0;
 volatile uint8_t SimTask::_reqCalibIdx     = 0;
 volatile int  SimTask::_signalQuality      = 0;
+volatile uint8_t SimTask::_detectedOp      = SIM_OP_AUTO;
+volatile bool SimTask::_reconnectRequested = false;
+
+// ==========================================
+// ตารางค่ายมือถือ: APN ทุกค่ายคือ SIM_APN ("internet"), ต่างกันแค่ user/pass (True ใช้ true/true)
+// ==========================================
+struct SimOpInfo {
+    const char* name;
+    const char* user;
+    const char* pass;
+};
+static const SimOpInfo SIM_OPS[SIM_OP_COUNT] = {
+    { "AUTO", "",     ""     },  // ยังไม่รู้ค่าย → ไม่ส่ง user/pass
+    { "AIS",  "",     ""     },
+    { "TRUE", "true", "true" },
+    { "DTAC", "",     ""     },
+    { "NT",   "",     ""     },
+};
+
+const char* SimTask::operatorName(uint8_t op) {
+    return (op < SIM_OP_COUNT) ? SIM_OPS[op].name : "?";
+}
+uint8_t SimTask::getDetectedOperator() { return _detectedOp; }
+void    SimTask::requestReconnect()    { _reconnectRequested = true; }
+
+// IMSI = MCC(3) + MNC(2) + ... เช่น 52004xxxxxxxxxx → True
+static uint8_t _opFromImsi(const String& imsi) {
+    if (imsi.length() < 5 || !imsi.startsWith("520")) return SIM_OP_AUTO;
+    switch (imsi.substring(3, 5).toInt()) {
+        case 1:  case 3:            return SIM_OP_AIS;
+        case 0:  case 4:  case 99:  return SIM_OP_TRUE;
+        case 5:  case 18:           return SIM_OP_DTAC;
+        case 15: case 47:           return SIM_OP_NT;
+        default:                    return SIM_OP_AUTO;
+    }
+}
+
+// ค่ายที่ใช้จริง: ถ้าผู้ใช้เลือก AUTO ให้ใช้ค่ายที่อ่านได้จากซิม
+static uint8_t _effectiveOp() {
+    uint8_t sel = NVSManager::config.simOperator;
+    return (sel != SIM_OP_AUTO && sel < SIM_OP_COUNT) ? sel : SimTask::getDetectedOperator();
+}
 
 bool SimTask::isConnected()      { return _connected; }
 int  SimTask::getSignalQuality() { return _signalQuality; }
@@ -127,6 +169,7 @@ void SimTask::taskEntry(void* param) {
     pinMode(MODEM_POWER_ON, OUTPUT);
     digitalWrite(MODEM_POWER_ON, LOW);
     bool modemOn = false;
+    bool imsiRead = false;   // อ่านค่ายจากซิมแล้วหรือยัง
 
     // ==========================================
     // Main Loop
@@ -161,14 +204,41 @@ void SimTask::taskEntry(void* param) {
         bool networkOk = false;
         bool gprsOk    = false;
 
+        // ผู้ใช้เปลี่ยนค่ายที่หน้า Network Status → ตัด GPRS เพื่อให้ต่อใหม่ด้วย user/pass ใหม่ด้านล่าง
+        if (_reconnectRequested) {
+            _reconnectRequested = false;
+            Serial.printf("[SIM800L] Operator changed -> %s, reconnecting GPRS\n",
+                          operatorName(NVSManager::config.simOperator));
+            if (xSemaphoreTake(modemMutex, portMAX_DELAY) == pdTRUE) {
+                modem.gprsDisconnect();
+                xSemaphoreGive(modemMutex);
+            }
+            _connected = false;
+        }
+
         // รอบ 1: เช็ค / ต่อ Network + GPRS
         if (xSemaphoreTake(modemMutex, portMAX_DELAY) == pdTRUE) {
             networkOk = modem.isNetworkConnected();
             if (!networkOk) networkOk = modem.waitForNetwork(60000L);
 
+            // อ่านค่ายจาก IMSI ครั้งเดียวหลังลงทะเบียนเครือข่ายได้ (ตอนนั้นซิมพร้อมแน่นอน)
+            if (networkOk && !imsiRead) {
+                String imsi = modem.getIMSI();
+                imsi.trim();
+                if (imsi.length() >= 5) {
+                    imsiRead    = true;
+                    _detectedOp = _opFromImsi(imsi);
+                    Serial.printf("[SIM800L] SIM MCC/MNC=%s -> %s\n",
+                                  imsi.substring(0, 5).c_str(), operatorName(_detectedOp));
+                }
+            }
+
             if (networkOk) {
                 gprsOk = modem.isGprsConnected();
-                if (!gprsOk) gprsOk = modem.gprsConnect(SIM_APN, "", "");
+                if (!gprsOk) {
+                    const SimOpInfo& op = SIM_OPS[_effectiveOp()];
+                    gprsOk = modem.gprsConnect(SIM_APN, op.user, op.pass);
+                }
             }
             xSemaphoreGive(modemMutex);
         }

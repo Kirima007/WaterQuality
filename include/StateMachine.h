@@ -81,6 +81,7 @@ public:
     int otaProgress = 0;
     String otaDownloadUrl = "";
     uint16_t tmpDeviceId = 0;
+    uint8_t  simOpSel    = 0;   // ค่ายที่กำลังเลือกในหน้า Network Status (ยังไม่บันทึก)
 
     // SimTask เรียกเมื่อส่งเสร็จ
     void onSimSendComplete(bool success, int httpCode);

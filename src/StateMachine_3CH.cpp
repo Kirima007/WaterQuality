@@ -109,7 +109,9 @@ void StateMachine::_handleMainMenu(ButtonEvent ev) {
             case 0: 
                 menuIndex = 0;
                 _goTo(AppState::MONITOR_MENU);        requestSound(SoundEvent::SELECT); break;
-            case 1: _goTo(AppState::NETWORK_STATUS);  requestSound(SoundEvent::SELECT); break;
+            case 1:
+                simOpSel = NVSManager::config.simOperator;
+                _goTo(AppState::NETWORK_STATUS);      requestSound(SoundEvent::SELECT); break;
             case 2: _goTo(AppState::READ_GPS);        requestSound(SoundEvent::SELECT); break;
             case 3: 
                 menuIndex = 0;
@@ -581,8 +583,29 @@ void StateMachine::_handleSystemSetup(ButtonEvent ev) {
     }
 }
 
+// โหมด WiFi: แสดงผลอย่างเดียว | โหมด SIM: หมุน = เลือกค่าย, กดสั้น = บันทึก+กลับ, กดค้าง = ยกเลิก+กลับ
 void StateMachine::_handleNetworkStatus(ButtonEvent ev) {
-    if (ev == ButtonEvent::SHORT_PRESS || ev == ButtonEvent::LONG_PRESS) {
+    bool simMode = (NVSManager::config.networkMode == NET_MODE_SIM);
+
+    if (simMode && ev == ButtonEvent::ROTATE_CW) {
+        simOpSel = (simOpSel + 1) % SIM_OP_COUNT;
+        requestSound(SoundEvent::SCROLL);
+    } else if (simMode && ev == ButtonEvent::ROTATE_CCW) {
+        simOpSel = (simOpSel + SIM_OP_COUNT - 1) % SIM_OP_COUNT;
+        requestSound(SoundEvent::SCROLL);
+    } else if (ev == ButtonEvent::SHORT_PRESS) {
+        if (simMode && simOpSel != NVSManager::config.simOperator) {
+            NVSManager::config.simOperator = simOpSel;
+            NVSManager::saveConfig();
+            SimTask::requestReconnect();
+            requestSound(SoundEvent::SUCCESS);
+        } else {
+            requestSound(SoundEvent::BACK);
+        }
+        menuIndex = 1;
+        _goTo(AppState::MAIN_MENU);
+    } else if (ev == ButtonEvent::LONG_PRESS) {
+        simOpSel = NVSManager::config.simOperator;   // ไม่บันทึก
         requestSound(SoundEvent::BACK);
         menuIndex = 1;
         _goTo(AppState::MAIN_MENU);

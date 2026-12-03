@@ -22,7 +22,7 @@
 
 #define STARTUP_DELAY_MS 2000   // หน้า startup แสดงกี่ ms (เปลี่ยนเป็น 3000 = 3 วินาที)
 
-#define SIM_APN         "internet"        // APN ของซิม (DTAC=internet, True=true, AIS=ais)
+#define SIM_APN         "internet"        // APN ของซิม: ทุกค่าย (AIS/True/dtac/NT) ใช้ "internet" — user/pass เลือกตามค่ายที่หน้า Network Status
 #define HTTP_HOST       "xxx.xxx.xxx.xxx" // โฮสต์ปลายทาง
 #define HTTP_PORT       80                // พอร์ต
 #define HTTP_PATH       "/api/data"     // endpoint

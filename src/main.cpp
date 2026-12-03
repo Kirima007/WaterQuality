@@ -1,6 +1,7 @@
 #include <Wire.h>
 #include <LiquidCrystal_I2C.h>
 #include <esp_task_wdt.h>
+#include <soc/rtc_cntl_reg.h>
 
 #include "config.h"
 #include "shared.h"
@@ -99,6 +100,11 @@ void setup() {
 
     // --- บันทึกสาเหตุการรีเซต + นับจำนวนครั้ง (ลง NVS namespace "rst_log") ---
     ResetLog::begin();
+
+    // --- Brownout: ยกจุดตัดจาก level 0 (~2.43V) เป็น level 7 (~2.80V) ---
+    // เดิมไฟ 3V3 วูบไปอยู่ช่วง 2.43–2.7V ได้โดย brownout ไม่ทำงาน → flash อ่านผิด → ค้าง (WDT) / crash (PANIC)
+    // ตั้งให้สูงกว่าแรงดันต่ำสุดของ flash (~2.7V) → ถ้าไฟวูบจะรีเซตแบบสะอาดทันที และนับเป็น BROWNOUT ใน ResetLog
+    REG_SET_FIELD(RTC_CNTL_BROWN_OUT_REG, RTC_CNTL_DBROWN_OUT_THRES, 7);
 
     // --- Task Watchdog ---
     // ไม่ให้ WDT เฝ้า IDLE task (เหมือนที่ disableCore0WDT() ตั้งใจไว้เดิม)
