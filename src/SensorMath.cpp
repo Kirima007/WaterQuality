@@ -64,13 +64,45 @@ bool SensorMath::computeAlphaBeta(uint8_t currentParam, float v1, float t1,
     return true;
 }
 
+// ==========================================
+// EC (mS/cm ที่ 25°C) → Salinity (ppt) ตาม PSS-78 + ส่วนขยายช่วงต่ำ Hill et al. (1986)
+// - PSS-78 แม่นในช่วง 2–42 ppt, ส่วนขยายของ Hill ทำให้ช่วง 0–2 ppt ถูกต้องและ EC = 0 → 0 ppt พอดี
+// - EC ถูกชดเชยอุณหภูมิเป็นค่าที่ 25°C แล้ว จึงคำนวณที่ T = 25°C
+// - (เดิมใช้เส้นตรง 0.4803·EC + 0.1634 → EC 0 ได้ 0.16 ppt และต่ำกว่าจริง 12–27% ที่ 10–53 mS/cm)
+// ==========================================
+static float salinityFromEC25(float ec25) {
+    if (!(ec25 > 0.0f)) return 0.0f;   // EC ≤ 0 (หรือ NaN) → 0 ppt (กัน sqrt ของค่าติดลบ)
+
+    const float T      = 25.0f;
+    const float C35_25 = 53.087f;       // EC ของน้ำทะเล S=35 ที่ 25°C (mS/cm) = 42.914 × rt(25)
+    const float Rt     = ec25 / C35_25;
+    const float r      = sqrtf(Rt);     // Rt^0.5
+
+    // PSS-78: S = Σ a_i·Rt^(i/2) + ΔS(T)
+    const float a[6] = { 0.0080f, -0.1692f, 25.3851f, 14.0941f, -7.0261f,  2.7081f };
+    const float b[6] = { 0.0005f, -0.0056f, -0.0066f, -0.0375f,  0.0636f, -0.0144f };
+    float sumA = 0.0f, sumB = 0.0f, p = 1.0f;
+    for (int i = 0; i < 6; i++) {
+        sumA += a[i] * p;
+        sumB += b[i] * p;
+        p *= r;
+    }
+    const float fT = (T - 15.0f) / (1.0f + 0.0162f * (T - 15.0f));
+    float S = sumA + fT * sumB;
+
+    // Hill et al. (1986): ลบพจน์คงที่ a0, b0 ออกอย่างนุ่มนวลในช่วงความเค็มต่ำ
+    const float x = 400.0f * Rt;
+    const float y = 100.0f * Rt;
+    S -= a[0] / (1.0f + 1.5f * x + x * x);
+    S -= fT * b[0] / (1.0f + sqrtf(y) + y * sqrtf(y));
+
+    return (S > 0.0f) ? S : 0.0f;
+}
+
 float SensorMath::calculate(float volt, float tempC, float alpha, float beta) {
     float ecFinal = calculateEC(volt, tempC, alpha, beta);
-    
-    // แปลงจาก EC (mS/cm) เป็น Salinity (PPT)
-    float salinity = (0.4803f * ecFinal) + 0.1634f;
-    // ปล่อยให้ Salinity คืนค่าติดลบได้เพื่อให้ผู้ใช้รู้ตัวว่าต้อง Calibrate
-    return salinity;
+    // ppt ไม่ต่ำกว่า 0 — ถ้าคาลิเบรตเพี้ยนจน EC ติดลบ ยังดูได้จากค่า EC (mS/cm) ที่แสดงแยก
+    return salinityFromEC25(ecFinal);
 }
 
 float SensorMath::calculateEC(float volt, float tempC, float alpha, float beta) {

@@ -206,6 +206,8 @@ value = α · base(V, T) + β
 
 Here *t* is the known value of the standard solution and *m* is the value the device measured in it. For pH, the standards are **4.01** and **6.86**.
 
+Salinity (ppt) is derived from the calibrated EC at 25 °C using **PSS-78** with the **Hill et al. (1986)** low-salinity extension, so 0 mS/cm reads 0.00 ppt and 12.88 mS/cm reads about 7.39 ppt. Negative EC (calibration drift) is shown as 0 ppt; the EC value itself is not clamped. Up to V1.8 the firmware used the linear fit `0.4803·EC + 0.1634`, which read 0.16 ppt in pure water and 12–27 % low above 10 mS/cm.
+
 ### Procedure
 
 1. Rinse the probe and immerse it in the first standard solution.

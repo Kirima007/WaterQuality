@@ -31,7 +31,7 @@
 #define HTTP_PATH_CALIB_O2       "/api/calibrate/o2"
 #define HTTP_PATH_OTA_VERSION    "/api/fw/version.json" // Path สำหรับเช็คอัปเดต OTA
 #define DEVICE_ID       99           
-#define FW_VERSION  "V1.5A"     // Version ของเฟิร์มแวร์
+#define FW_VERSION  "V1.9"     // Version ของเฟิร์มแวร์
 
 
 #define WIFI_SSID "wifi_ssid"    // ชื่อ Hotspot ที่ให้ผู้ใช้ตั้งตาม
